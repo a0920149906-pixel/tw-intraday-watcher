@@ -1,0 +1,47 @@
+name: Taiwan Intraday Watcher (08:25-13:46 TPE)
+
+on:
+  # 先在私有倉庫手動測試；確認跑通並移至 Public 倉庫後，再取消下方 2 行註解即可享免費無上限分鐘數
+  # schedule:
+  #   - cron: '25 0 * * 1-5' # 週一至週五 08:25 台北時間提早啟動
+  workflow_dispatch:
+    inputs:
+      smoke_test:
+        description: '快速連線驗證（true=立刻驗證後結束；false=常駐盯盤至13:46）'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: write
+
+jobs:
+  intraday-watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install --no-cache-dir yfinance pandas requests
+          pip install --no-cache-dir shioaji || true
+
+      - name: Run intraday watcher daemon
+        env:
+          PRIVATE_REPO_OWNER: 'a0920149906-pixel'
+          PRIVATE_REPO_NAME: 'Jacky'
+          PRIVATE_REPO_BRANCH: 'main'
+          SHIOAJI_SIM: '1'
+          SMOKE_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.smoke_test == 'true' && '1' || '0' }}
+          JACKY_DATA_PAT: ${{ secrets.JACKY_DATA_PAT || github.token }}
+          SHIOAJI_API_KEY: ${{ secrets.SHIOAJI_API_KEY }}
+          SHIOAJI_SECRET_KEY: ${{ secrets.SHIOAJI_SECRET_KEY }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+        run: python intraday_watcher.py
